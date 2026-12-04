@@ -9,8 +9,16 @@ export const blend = (p, c) => (p == null || c == null ? null : ((3 * p + c) / 4
 
 export const DEFAULT_CFG = { launchMax: 3, scaleMin: 25, gradMin: 60, gradUptime: 98, uptimeFloor: 95 };
 
-export function compute(ds, cfg = DEFAULT_CFG) {
-  const rankById = new Map(((ds.rankings && ds.rankings.rows) || []).map((r) => [r.id, r]));
+export function compute(ds, cfg = DEFAULT_CFG, usage = null) {
+  // join crawled rankings data (weekly tokens, week over week change, request counts, p50 speed) to models by canonical slug
+  const slugIdx = new Map();
+  for (const m of ds.models) { if (!m.slug) continue; const e = slugIdx.get(m.slug) || {}; if (m.id.endsWith(':free')) e.free = m.id; else if (!m.id.includes(':')) e.base = m.id; else e.other = e.other || m.id; slugIdx.set(m.slug, e); }
+  const resolve = (slug, variant) => { const e = slugIdx.get(slug); if (!e) return null; return variant === 'free' ? e.free || null : e.base || e.other || e.free || null; };
+  const U = (usage && usage.usage) || {};
+  const wkById = new Map(), perfById = new Map(), unmatchedWeek = [];
+  for (const r of U.models_week || []) { const id = resolve(r.permaslug, r.variant); if (id) wkById.set(id, r); else unmatchedWeek.push(r); }
+  for (const r of U.performance || []) { const id = resolve(r.slug, 'standard'); if (id && !perfById.has(id)) perfById.set(id, r); }
+  const rankById = new Map();
   const provMeta = new Map(ds.providers.map((p) => [p.name, p]));
   const models = [], provMap = new Map(), flags = [], allEps = [];
 
@@ -19,8 +27,9 @@ export function compute(ds, cfg = DEFAULT_CFG) {
     const row = {
       id: m.id, name: m.name, author: m.id.split('/')[0], created: m.created, ow: m.ow, mod: m.mod, ctx: m.ctx,
       ageDays: Math.max(0, (ds.refMs / 1000 - m.created) / 86400), blend: blend(m.p, m.c),
-      unknown: eps == null, n: eps ? eps.length : null, eps: [], rank: rankById.get(m.id) || null,
+      unknown: eps == null, n: eps ? eps.length : null, eps: [], rank: null, wk: wkById.get(m.id) || null, perf: perfById.get(m.id) || null,
     };
+    row.tokens = row.wk ? row.wk.tokens : null; row.wow = row.wk ? row.wk.wow_change : null; row.req = row.perf ? row.perf.request_count : null;
     if (eps) {
       const priced = eps.map((e) => blend(e.p, e.c)).filter((b) => b != null && b > 0);
       row.medBlend = priced.length >= 3 ? median(priced) : null;
@@ -73,7 +82,11 @@ export function compute(ds, cfg = DEFAULT_CFG) {
     return out;
   });
   assignTiers(providers, cfg);
-  return { models, providers, flags, allEps, rankById };
+  // speed leaders from the rankings performance table (model level p50 speed is public there, endpoint level is null in the API)
+  for (const p of providers) { p.fastLat = 0; p.fastThr = 0; }
+  const pm = new Map(providers.map((p) => [p.name, p]));
+  for (const r of U.performance || []) { const a = pm.get(r.best_latency_provider); if (a) a.fastLat++; const b = pm.get(r.best_throughput_provider); if (b) b.fastThr++; }
+  return { models, providers, flags, allEps, rankById, usage: usage, unmatchedWeek, perfById, wkById };
 }
 
 // EXAMPLE tier logic. OpenRouter does not publish tiers. Revenue and paid tokens (the real graduation inputs) are GAP,

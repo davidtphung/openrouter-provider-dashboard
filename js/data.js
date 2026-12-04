@@ -35,7 +35,7 @@ export async function loadLive(onProgress, sampleRankings) {
   const [mj, pj] = await Promise.all([getJson(API + '/models'), getJson(API + '/providers')]);
   requests += 2;
   const models = mj.data.map((m) => ({
-    id: m.id, name: m.name, created: m.created, ow: !!m.is_open_weight, ctx: m.context_length,
+    id: m.id, slug: m.canonical_slug, name: m.name, created: m.created, ow: !!m.is_open_weight, ctx: m.context_length,
     mod: m.architecture && m.architecture.modality, p: num(m.pricing && m.pricing.prompt), c: num(m.pricing && m.pricing.completion),
   }));
   const providers = pj.data.map((p) => ({ name: p.name, slug: p.slug, hq: p.headquarters, dc: p.datacenters || [] }));
@@ -70,3 +70,18 @@ export async function loadLive(onProgress, sampleRankings) {
     stats: { requests, failed, ms: Math.round(performance.now() - t0) },
   };
 }
+
+// Crawled usage data (GitHub Actions, server side). Raw GitHub first because it updates minutes after a crawl and has CORS open.
+const RAW = 'https://raw.githubusercontent.com/davidtphung/openrouter-provider-dashboard/main/';
+async function firstOk(path) {
+  for (const base of [RAW, '']) {
+    try { const r = await fetch(base + path, { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); j._src = base ? 'github raw' : 'same origin'; return j; } } catch (e) { /* try next */ }
+  }
+  return null;
+}
+export const loadUsage = () => firstOk('data/latest-usage.json');
+export async function loadHistory() {
+  const idx = await firstOk('data/history/index.json');
+  return idx ? idx.snapshots || [] : [];
+}
+export async function loadSnapshot(file) { return firstOk('data/history/' + file); }

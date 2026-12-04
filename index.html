@@ -26,9 +26,10 @@
     <p class="legend2"><span class="tag ex">EXAMPLE</span> logic or score defined in the playbook, not published by OpenRouter. <span class="gap">GAP</span> not public or null in the API, left empty. Price index and blended price use my 3:1 input to output blend of list price, not OpenRouter's Routing Cost.</p></section>
   <section><h2>Plain English</h2>
     <p>OpenRouter used to send most traffic to whoever listed the lowest input price. Since late October it scores the full cost of a good answer, so speed, errors, caching and tool calls count too. This dashboard is the weekly view I would use to help providers win on that score: who is healthy, which popular open models have only one host, which new models are still thin, which providers need help, and which tier each one belongs in.</p>
-    <p>Everything on the Live setting comes straight from OpenRouter's public API when you open the page. The Sample setting is a frozen copy from Dec 3, 2026 so the page still works if the API is down. Tiers, priorities and the price index are my example logic. Speed numbers are blank because the public API returns null for them.</p></section>
+    <p>Provider and model counts on the Live setting come straight from OpenRouter's public API when you open the page. The Sample setting is a frozen copy from Dec 3, 2026 so the page still works if the API is down. Usage numbers (tokens, requests, growth, top apps) come from a crawler that runs on GitHub every 6 hours and reads the same public rankings page you can see, so they carry their own timestamp. Tiers, priorities, overlooked flags and the price index are my example logic. Endpoint speed is blank because the API returns null for it.</p></section>
   <section><h2>Action steps to review</h2>
     <ol>
+      <li>Open Growth and overlooked. The first table is real week over week change from OpenRouter. The Overlooked tables are my example rule, so decide which cut you would use.</li>
       <li>Check the mode pill at the top. LIVE means the numbers were fetched in your browser just now. SAMPLE means the frozen Dec 3 copy.</li>
       <li>Open Supply gaps and Launch tracker first. Those two show where a new provider can win with no peer to beat.</li>
       <li>Change the tier thresholds on Tier assignment and decide which defaults are worth keeping in anything you send.</li>

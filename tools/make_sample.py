@@ -9,7 +9,7 @@ P = json.load(open(os.path.join(raw, 'providers.json')))['data']
 def f(x):
     try: return float(x)
     except Exception: return None
-models = [{'id': m['id'], 'name': m['name'], 'created': m['created'], 'ow': bool(m.get('is_open_weight')),
+models = [{'id': m['id'], 'slug': m.get('canonical_slug'), 'name': m['name'], 'created': m['created'], 'ow': bool(m.get('is_open_weight')),
            'ctx': m.get('context_length'), 'mod': (m.get('architecture') or {}).get('modality'),
            'p': f((m.get('pricing') or {}).get('prompt')), 'c': f((m.get('pricing') or {}).get('completion'))} for m in M]
 eps = {}

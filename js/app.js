@@ -1,20 +1,34 @@
-import { loadSample, loadLive } from './data.js';
+import { loadSample, loadLive, loadUsage, loadHistory, loadSnapshot } from './data.js';
+import { growthView } from './growth.js';
 import { compute, assignTiers, DEFAULT_CFG, median, mean } from './analytics.js';
-import { esc, GAP, EX, fmtInt, fmtPct, fmtUsd, fmtDate, fmtTime, mountTable, columns, hbars, scatter } from './ui.js';
+import { esc, GAP, EX, fmtInt, fmtPct, fmtUsd, fmtDate, fmtTime, mountTable, columns, hbars, scatter, fmtTok, resetCharts } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
-const S = { tab: 'overview', sample: null, live: null, mode: 'sample', a: null, ds: null, cfg: { ...DEFAULT_CFG }, liveState: 'idle', wantLive: false, liveMsg: '', progress: [0, 0], launchDays: 30, gap: { ow: true, max: 1, text: true } };
-const TABS = [['overview', 'Overview'], ['scorecard', 'Provider scorecard'], ['gaps', 'Supply gaps'], ['launches', 'Launch tracker'], ['tiers', 'Tier assignment'], ['risk', 'Risk flags']];
+const S = { tab: 'overview', sample: null, live: null, mode: 'sample', a: null, ds: null, cfg: { ...DEFAULT_CFG }, usage: null, hist: [], baseline: null, liveState: 'idle', wantLive: false, liveMsg: '', progress: [0, 0], launchDays: 30, gap: { ow: true, max: 1, text: true } };
+const TABS = [['overview', 'Overview'], ['growth', 'Growth and overlooked'], ['scorecard', 'Provider scorecard'], ['gaps', 'Supply gaps'], ['launches', 'Launch tracker'], ['tiers', 'Tier assignment'], ['risk', 'Risk flags']];
 const OR = 'https://openrouter.ai/';
 
-function setDataset(ds) { S.ds = ds; S.mode = ds.mode; S.a = compute(ds, S.cfg); }
+function setDataset(ds) { S.ds = ds; S.mode = ds.mode; S.a = compute(ds, S.cfg, S.usage); }
 
 async function boot() {
   const qp = new URLSearchParams(location.search);
   try { S.sample = await loadSample(); } catch (e) { $('#view').innerHTML = `<p class="banner">Could not load the sample snapshot: ${esc(e.message)}</p>`; return; }
+  S.usage = await loadUsage().catch(() => null);
   setDataset(S.sample); S.tab = (location.hash || '#overview').slice(1); if (!TABS.some((t) => t[0] === S.tab)) S.tab = 'overview';
   chrome(); render();
+  loadBaseline();
   if (qp.get('mode') !== 'sample') { S.wantLive = true; startLive(); }
+}
+
+async function loadBaseline() {
+  try {
+    S.hist = await loadHistory();
+    const latest = S.usage && S.usage.fetched_at;
+    const older = S.hist.filter((h) => h.fetched_at !== latest);
+    if (older.length) S.baseline = await loadSnapshot(older[0].file);
+    window.__history = S.hist.length;
+    if (S.tab === 'growth') render();
+  } catch (e) { /* history is optional */ }
 }
 
 async function startLive() {
@@ -60,6 +74,7 @@ function footer() {
     <li><a href="${OR}api/v1/providers">${OR}api/v1/providers</a> (HQ and datacenter regions)</li>
     <li><a href="${OR}rankings">${OR}rankings</a> via <a href="${OR}rankings.md">rankings.md</a>: top 10 weekly tokens, frozen on Dec 3, 2026 (no CORS, so not live here)</li>
     <li><a href="${OR}blog/announcements/how-we-rebuilt-provider-routing/">How we rebuilt provider routing</a> and <a href="${OR}docs/guides/providers/integration.md">Provider Integration</a> (uptime bands, routing inputs)</li>
+    <li><a href="https://github.com/davidtphung/openrouter-provider-dashboard/actions">GitHub Actions crawler</a>: every 6 hours it saves the rankings page data (weekly tokens, week over week change, request counts, p50 speed, top apps, task spend) to data/latest-usage.json and data/history/. Usage last crawled: <b>${S.usage ? fmtTime(Date.parse(S.usage.fetched_at)) : 'not available'}</b></li>
     <li>Playbook: OpenRouter_Provider_Playbook (David T Phung, draft of Dec 3, 2026), sections 5 and 6 define the dashboards and EXAMPLE tiers</li>`;
   $('#foot-meta').innerHTML = `Active mode: <b>${ds.mode === 'live' ? 'LIVE' : 'SAMPLE'}</b>. Data timestamp: <b>${ds.mode === 'live' ? fmtTime(ds.fetchedMs) : esc(S.sample.label)}</b>. ` +
     (ds.mode === 'live' ? `Live pull: ${st.requests} requests, ${st.failed} failed, ${(st.ms / 1000).toFixed(1)}s. ` : '') + `Sample snapshot: ${esc(S.sample.label)}. Times shown in Los Angeles time.`;
@@ -83,7 +98,7 @@ function overview() {
       ${kpi('Providers with live endpoints', fmtInt(a.providers.length), `${fmtInt(totalEps)} endpoints. ${S.ds.providers.length} providers in the providers API`)}
       ${kpi('Single-provider open-weight models', `${single.length} <small>of ${ow.length}</small>`, 'The cheapest growth: add a model you can already serve', 'hot')}
       ${kpi('Endpoints under 95% uptime (1d)', fmtInt(below95), `of ${up.length} with a reading. Bands: 95%+ normal, 80 to 94 degraded, under 80 fallback only`)}
-      ${kpi('TTFT and throughput readings', `${totalEps - nullPerf} <small>of ${totalEps}</small>`, nullPerf === totalEps ? 'API returned null for every endpoint: shown as GAP' : 'Endpoints where the API returned latency or throughput')}
+      ${kpi('TTFT and throughput readings', `${totalEps - nullPerf} <small>of ${totalEps}</small>`, nullPerf === totalEps ? 'Endpoint API returned null for all: GAP. Model level p50 speed is on the Growth tab' : 'Endpoints where the API returned latency or throughput')}
     </div>
     <div class="grid2">
       <section class="card"><h3>Providers per model</h3><p class="cap">Models with at least one live endpoint, split by open-weight flag. The 1-provider bar is the supply gap.</p><div id="c-dist"></div></section>
@@ -119,8 +134,10 @@ function scorecard() {
     { key: 'cp', label: 'Cache price listed', num: true, get: (p) => p.cachePct, fmt: (p) => fmtPct(p.cachePct * 100, 0) },
     { key: 'ic', label: 'Implicit caching', num: true, get: (p) => p.implPct, fmt: (p) => fmtPct(p.implPct * 100, 0) },
     { key: 'tl', label: 'Tools support', num: true, get: (p) => p.toolsPct, fmt: (p) => fmtPct(p.toolsPct * 100, 0) },
-    { key: 'tt', label: 'TTFT ms', num: true, get: (p) => p.ttft, fmt: (p) => (p.ttft == null ? GAP : Math.round(p.ttft)) },
+    { key: 'tt', label: 'TTFT ms', num: true, get: (p) => p.ttft, fmt: (p) => (p.ttft == null ? GAP : Math.round(p.ttft)), title: 'Endpoint level value from the API. Null for every endpoint.' },
     { key: 'th', label: 'Tokens/s', num: true, get: (p) => p.thr, fmt: (p) => (p.thr == null ? GAP : Math.round(p.thr)) },
+    { key: 'fl1', label: 'Fastest TTFT on', num: true, get: (p) => p.fastLat, fmt: (p) => (S.usage ? p.fastLat : GAP), title: 'Models where OpenRouter names this provider the lowest p50 TTFT (rankings performance table)' },
+    { key: 'fl2', label: 'Fastest tok/s on', num: true, get: (p) => p.fastThr, fmt: (p) => (S.usage ? p.fastThr : GAP), title: 'Models where OpenRouter names this provider the highest p50 throughput' },
     { key: 'fl', label: 'Flags H / M / L', num: true, get: (p) => p.flagsHigh * 10000 + p.flagsMed * 100 + p.flagsInfo, fmt: (p) => `<span class="${p.flagsHigh ? 'acc b' : ''}">${p.flagsHigh}</span> / ${p.flagsMed} / ${p.flagsInfo}` },
   ];
   mountTable($('#t'), { cols, rows: S.a.providers, sortKey: 'ep', onRow: openProvider, placeholder: 'Filter providers' });
@@ -146,8 +163,8 @@ function openProvider(p) {
 }
 
 function gaps() {
-  const g = S.gap; const rank = S.a.rankById;
-  $('#view').innerHTML = `<div class="lead"><h2>Supply gaps</h2><p>Models with few providers. Weekly token demand is only available for the top 10 of the rankings page (frozen Dec 3, 2026, not CORS readable), so everything else shows ${GAP} for demand and the priority uses recency instead ${EX}. Candidate hosts are providers that already serve another open-weight model from the same author ${EX}.</p></div>
+  const g = S.gap; const medReq = median(S.a.models.filter((m) => m.req != null).map((m) => m.req));
+  $('#view').innerHTML = `<div class="lead"><h2>Supply gaps</h2><p>Models with few providers. Demand comes from the crawled rankings page: weekly tokens for the top 20 models and request counts for about 190 models. Models outside those lists show ${GAP}, and priority falls back to recency ${EX}. Candidate hosts are providers that already serve another open-weight model from the same author ${EX}.</p></div>
   <div class="filters"><label><input type="checkbox" id="g-ow" ${g.ow ? 'checked' : ''}> Open-weight only</label>
   <label><input type="checkbox" id="g-text" ${g.text ? 'checked' : ''}> Text output only</label>
   <label>Max providers <select id="g-max">${[1, 2, 3].map((n) => `<option ${g.max === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div><div id="t"></div>`;
@@ -155,13 +172,14 @@ function gaps() {
   for (const p of S.a.providers) for (const e of p.epList) if (e.model.ow) { const k = e.model.author; if (!hostsBy.has(k)) hostsBy.set(k, new Map()); const m = hostsBy.get(k); m.set(p.name, (m.get(p.name) || 0) + 1); }
   const rows = S.a.models.filter((m) => m.n != null && m.n >= 1 && m.n <= g.max && (!g.ow || m.ow) && (!g.text || /->text$/.test(m.mod || ''))).map((m) => {
     const hosts = [...(hostsBy.get(m.author) || new Map()).entries()].filter(([k]) => !m.provs.includes(k)).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k]) => k);
-    const pri = m.rank ? 3 : m.ageDays <= 30 ? 3 : m.ageDays <= 90 ? 2 : 1;
+    const pri = (m.req != null && m.req >= medReq) || m.tokens ? 3 : m.ageDays <= 30 ? 3 : m.ageDays <= 90 ? 2 : 1;
     return { ...m, hosts, pri };
   });
   const cols = [
     { key: 'name', label: 'Model', get: (m) => m.name, fmt: (m) => modelLink(m) },
     { key: 'pri', label: 'Priority (EXAMPLE)', num: true, get: (m) => m.pri, fmt: (m) => ['', 'Low', 'Medium', 'High'][m.pri] },
-    { key: 'tok', label: 'Weekly tokens', num: true, get: (m) => (m.rank ? m.rank.tokens_T : null), fmt: (m) => (m.rank ? m.rank.tokens_T + 'T' : GAP), title: 'Only the top 10 are available' },
+    { key: 'req', label: 'Requests (rankings)', num: true, get: (m) => m.req, fmt: (m) => (m.req == null ? GAP : fmtTok(m.req)), title: 'Request count from the rankings performance table. Only covered models have it.' },
+    { key: 'tok', label: 'Weekly tokens', num: true, get: (m) => m.tokens, fmt: (m) => (m.tokens == null ? GAP : fmtTok(m.tokens)), title: 'Top 20 models only' },
     { key: 'age', label: 'Age (days)', num: true, get: (m) => m.ageDays, fmt: (m) => Math.round(m.ageDays) },
     { key: 'cr', label: 'Created', num: true, get: (m) => m.created, fmt: (m) => fmtDate(m.created) },
     { key: 'n', label: 'Providers', num: true, get: (m) => m.n, fmt: (m) => m.n },
@@ -196,7 +214,7 @@ function launches() {
     { key: 'ow', label: 'Open-weight', get: (m) => (m.ow ? 'yes' : 'no'), fmt: (m) => (m.ow ? 'yes' : 'no') },
     { key: 'n', label: 'Providers now', num: true, get: (m) => m.n, fmt: (m) => (m.ow1 ? `<b class="acc">${m.n}</b>` : m.n) },
     { key: 'p', label: 'Who', get: (m) => m.provs.join(', '), fmt: (m) => `<span class="clip" title="${esc(m.provs.join(', '))}">${esc(m.provs.join(', ') || 'none')}</span>` },
-    { key: 'tok', label: 'Weekly tokens', num: true, get: (m) => (m.rank ? m.rank.tokens_T : null), fmt: (m) => (m.rank ? m.rank.tokens_T + 'T' : GAP) },
+    { key: 'tok', label: 'Weekly tokens', num: true, get: (m) => m.tokens, fmt: (m) => (m.tokens == null ? GAP : fmtTok(m.tokens)) },
     { key: 'sp', label: 'Price spread max/min', num: true, get: (m) => m.spread, fmt: (m) => (m.spread == null ? GAP : m.spread.toFixed(1) + 'x') },
   ];
   mountTable($('#t'), { cols, rows, sortKey: 'cr', placeholder: 'Filter launches' });
@@ -256,9 +274,10 @@ function risk() {
 }
 
 function render() {
+  resetCharts();
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.tab === S.tab));
   $('#drawer').classList.remove('open');
-  ({ overview, scorecard, gaps, launches, tiers, risk }[S.tab] || overview)();
+  ({ overview, growth: () => growthView(S), scorecard, gaps, launches, tiers, risk }[S.tab] || overview)();
   window.__rendered = S.tab + ':' + S.mode;
 }
 
