@@ -20,10 +20,10 @@ with sync_playwright() as p:
     if out:
         pg.screenshot(path=out + '-overview-live.png', full_page=True)
         for tab in ['scorecard', 'gaps', 'launches', 'tiers', 'risk']:
-            pg.click(f'[data-tab={tab}]'); pg.wait_for_timeout(300)
+            pg.click(f'#tab-{tab}'); pg.wait_for_timeout(300)
             print(tab, pg.inner_text('.tcount'), 'rows')
             pg.screenshot(path=f'{out}-{tab}-live.png')
-        pg.click('[data-mode=sample]'); pg.click('[data-tab=overview]'); pg.wait_for_timeout(300)
+        pg.click('[data-mode=sample]'); pg.click('#tab-overview'); pg.wait_for_timeout(300)
         print('after toggle', pg.inner_text('#modepill'), pg.inner_text('#stamp'))
         pg.screenshot(path=out + '-overview-sample.png', full_page=True)
     print('errors', errs[:5])

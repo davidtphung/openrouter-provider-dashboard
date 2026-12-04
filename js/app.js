@@ -43,26 +43,35 @@ async function startLive() {
   chrome(); render();
 }
 
-function progressUi() { const el = $('#prog'); if (el) { const [d, t] = S.progress; el.style.width = t ? (d / t) * 100 + '%' : '0'; const l = $('#proglabel'); if (l) l.textContent = `fetching endpoints ${d}/${t}`; } }
+function progressUi() { const el = $('#prog'); if (el) { const [d, t] = S.progress; const pct = t ? Math.round((d / t) * 100) : 0; el.style.width = pct + '%'; el.parentNode.setAttribute('aria-valuenow', pct); const l = $('#proglabel'); if (l) l.textContent = `Fetching endpoints ${d} of ${t}`; } }
 
 function chrome() {
   const live = S.mode === 'live';
-  const stamp = live ? 'fetched ' + fmtTime(S.ds.fetchedMs) : 'frozen snapshot ' + S.sample.label.replace(' (America/Los_Angeles)', '');
+  const stamp = live ? fmtTime(S.ds.fetchedMs) : S.sample.label.replace(' (America/Los_Angeles)', '').replace(' PST', '') + ' PST';
   const loading = S.liveState === 'loading';
+  const st = S.ds.stats;
   $('#modebar').innerHTML = `
-    <span class="pill ${live ? 'live' : 'sample'}" id="modepill" data-mode="${S.mode}" title="${esc(stamp)}">${live ? 'LIVE DATA' : 'SAMPLE SET'}</span>
-    <span class="stamp" id="stamp">${esc(stamp)}</span>
-    <div class="seg" role="group" aria-label="Data mode">
-      <button data-mode="live" class="${live ? 'on' : ''}" ${S.liveState === 'failed' && !S.live ? 'title="Last live attempt failed. Click to retry."' : ''}>Live</button>
-      <button data-mode="sample" class="${live ? '' : 'on'}">Sample</button>
-    </div>
-    <button class="btn" id="refresh" ${loading ? 'disabled' : ''}>${loading ? 'Fetching...' : 'Refresh live'}</button>`;
-  $('#nav').innerHTML = TABS.map(([k, l]) => `<a href="#${k}" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join('');
+    <div class="tile src ${live ? 'is-live' : 'is-sample'}"><span class="tl">Source</span>
+      <span class="tv"><span class="dot-live" aria-hidden="true"></span><span id="modepill" data-mode="${S.mode}">${live ? 'LIVE DATA' : 'SAMPLE SET'}</span></span>
+      <span class="ts">${live ? 'OpenRouter API, in your browser' : 'frozen snapshot, labeled'}</span></div>
+    <div class="tile"><span class="tl">${live ? 'Fetched' : 'Snapshot'}</span><span class="tv sm" id="stamp">${esc(stamp)}</span><span class="ts">${live ? `${st.requests} calls, ${st.failed} failed` : 'Dec 3, 2026 pull'}</span></div>
+    <div class="tile"><span class="tl">Usage crawled</span><span class="tv sm">${S.usage ? esc(fmtTime(Date.parse(S.usage.fetched_at))) : 'GAP'}</span><span class="ts">rankings page, server side</span></div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Data source">
+        <button type="button" data-mode="live" aria-pressed="${live}">Live</button>
+        <button type="button" data-mode="sample" aria-pressed="${!live}">Sample</button>
+      </div>
+      <button type="button" class="btn" id="refresh" ${loading ? 'disabled aria-disabled="true"' : ''}>${loading ? 'Fetching' : 'Refresh live'}</button>
+    </div>`;
+  const nav = $('#nav');
+  nav.innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${S.tab === k}" aria-controls="view" tabindex="${S.tab === k ? 0 : -1}">${l}</button>`).join('');
+  nav.setAttribute('aria-orientation', matchMedia('(min-width: 960px)').matches ? 'vertical' : 'horizontal');
   const b = $('#banner');
-  if (loading) b.innerHTML = `<div class="banner"><span id="proglabel">fetching endpoints ${S.progress[0]}/${S.progress[1] || '...'}</span> from openrouter.ai (showing the SAMPLE SET until it finishes)<div class="progress"><div id="prog"></div></div></div>`;
-  else if (S.liveState === 'failed') b.innerHTML = `<div class="banner warn">Live fetch failed (${esc(S.liveMsg)}). Showing the frozen SAMPLE SET, ${esc(S.sample.label)}. <button class="btn ghost" id="retry">Retry live</button></div>`;
+  if (loading) b.innerHTML = `<div class="banner"><span id="proglabel">Fetching endpoints ${S.progress[0]} of ${S.progress[1] || '...'}</span> from openrouter.ai. The SAMPLE SET is shown until it finishes.<div class="progress" role="progressbar" aria-label="Live fetch progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="prog"></div></div></div>`;
+  else if (S.liveState === 'failed') b.innerHTML = `<div class="banner warn">Live fetch failed (${esc(S.liveMsg)}). Showing the frozen SAMPLE SET, ${esc(S.sample.label)}. <button type="button" class="btn ghost" id="retry">Retry live</button></div>`;
   else if (live && S.ds.stats.failed) b.innerHTML = `<div class="banner warn">Live data is partial: ${S.ds.stats.failed} of ${S.ds.models.length} per-model endpoint requests failed. Those models count as unknown, not zero.</div>`;
   else b.innerHTML = '';
+  $('#side-time').textContent = live ? 'Live ' + stamp : 'Sample ' + stamp;
   footer();
 }
 
@@ -72,7 +81,7 @@ function footer() {
     <li><a href="${OR}api/v1/models">${OR}api/v1/models</a> (models, created, open-weight flag, list price)</li>
     <li><a href="${OR}docs/api-reference/list-endpoints-for-a-model">${OR}api/v1/models/{author}/{slug}/endpoints</a> (provider, price, uptime, caching, tools, TTFT and throughput)</li>
     <li><a href="${OR}api/v1/providers">${OR}api/v1/providers</a> (HQ and datacenter regions)</li>
-    <li><a href="${OR}rankings">${OR}rankings</a> via <a href="${OR}rankings.md">rankings.md</a>: top 10 weekly tokens, frozen on Dec 3, 2026 (no CORS, so not live here)</li>
+    <li><a href="${OR}rankings">${OR}rankings</a> and <a href="${OR}rankings.md">rankings.md</a>: read server side by the crawler (the page has no CORS header, so the browser cannot read it directly)</li>
     <li><a href="${OR}blog/announcements/how-we-rebuilt-provider-routing/">How we rebuilt provider routing</a> and <a href="${OR}docs/guides/providers/integration.md">Provider Integration</a> (uptime bands, routing inputs)</li>
     <li><a href="https://github.com/davidtphung/openrouter-provider-dashboard/actions">GitHub Actions crawler</a>: every 6 hours it saves the rankings page data (weekly tokens, week over week change, request counts, p50 speed, top apps, task spend) to data/latest-usage.json and data/history/. Usage last crawled: <b>${S.usage ? fmtTime(Date.parse(S.usage.fetched_at)) : 'not available'}</b></li>
     <li>Playbook: OpenRouter_Provider_Playbook (David T Phung, draft of Dec 3, 2026), sections 5 and 6 define the dashboards and EXAMPLE tiers</li>`;
@@ -81,7 +90,7 @@ function footer() {
 }
 
 // ---------- views ----------
-const kpi = (label, val, sub, tone = '') => `<div class="kpi ${tone}"><div class="kv">${val}</div><div class="kl">${label}</div>${sub ? `<div class="ks">${sub}</div>` : ''}</div>`;
+const kpi = (label, val, sub, tone = '') => `<div class="kpi ${tone}"><div class="kl">${label}</div><div class="kv">${val}</div>${sub ? `<div class="ks">${sub}</div>` : ''}</div>`;
 const modelLink = (m) => `<a href="${OR}${esc(m.id)}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="sub">${esc(m.id)}</span>`;
 const tierChip = (p) => `<span class="chip t-${p.tier.split('-')[0].toLowerCase()}">${p.tier}</span>${p.watch ? ' <span class="chip watch" title="Mean 1d uptime below the floor. Playbook demotion rule (EXAMPLE).">Watch</span>' : ''}`;
 
@@ -143,11 +152,20 @@ function scorecard() {
   mountTable($('#t'), { cols, rows: S.a.providers, sortKey: 'ep', onRow: openProvider, placeholder: 'Filter providers' });
 }
 
+let drawerReturn = null;
+function closeDrawer(restore) {
+  const d = $('#drawer'); if (d.hidden) return;
+  d.hidden = true; $('#scrim').hidden = true; document.body.classList.remove('locked');
+  if (restore && drawerReturn && drawerReturn.isConnected) drawerReturn.focus();
+}
 function openProvider(p) {
+  if (!p) return;
+  drawerReturn = document.activeElement;
   const d = $('#drawer');
-  d.innerHTML = `<div class="dhead"><div><h3>${esc(p.name)}</h3><div class="muted">${tierChip(p)} &nbsp; HQ ${esc(p.hq || 'GAP')} | datacenters ${esc(p.dc.join(', ') || 'GAP')}</div></div><button class="btn ghost" id="dclose">Close</button></div>
+  d.innerHTML = `<div class="dhead"><div><p class="eyebrow">Provider detail</p><h2 id="dtitle" tabindex="-1">${esc(p.name)}</h2><div class="muted">${tierChip(p)} &nbsp; HQ ${esc(p.hq || 'GAP')} | datacenters ${esc(p.dc.join(', ') || 'GAP')}</div></div><button type="button" class="btn ghost" id="dclose">Close<span class="sr"> provider detail</span></button></div>
   <p class="cap">Each row compares this provider's endpoint with its peers on the same model. Price ratio uses blended list price against the peer median ${EX}. TTFT and throughput are ${GAP} when the API returns null.</p><div id="dt"></div>`;
-  d.classList.add('open');
+  d.hidden = false; $('#scrim').hidden = false; document.body.classList.add('locked');
+  requestAnimationFrame(() => $('#dtitle').focus());
   const cols = [
     { key: 'm', label: 'Model', get: (e) => e.model.name, fmt: (e) => modelLink(e.model) },
     { key: 'n', label: 'Peers', num: true, get: (e) => e.model.n, fmt: (e) => e.model.n },
@@ -262,8 +280,8 @@ function risk() {
   $('#view').innerHTML = `<div class="lead"><h2>Risk flags</h2><p>Uptime bands (95% and 80%) are published by OpenRouter. Status, price cocktail and cache-gap flags are EXAMPLE heuristics from the playbook. Error rate, 429 rate, breaker trips and Auto Exacto status are internal: ${GAP}. Flags describe endpoints, not blame: a provider with one bad endpoint is a coaching conversation, not a verdict.</p></div>
   <div class="kpis">${Object.keys(label).map((k) => kpi(label[k], fmtInt(counts[k] || 0), '', k === 'fallback' && counts[k] ? 'hot' : '')).join('')}</div><div id="t"></div>`;
   const cols = [
-    { key: 'sev', label: 'Severity', num: true, get: (x) => x.sev, fmt: (x) => `<span class="chip sev${x.sev}">${sevs[x.sev]}</span>` },
     { key: 'prov', label: 'Provider', get: (x) => x.prov, fmt: (x) => `<b>${esc(x.prov)}</b>` },
+    { key: 'sev', label: 'Severity', num: true, get: (x) => x.sev, fmt: (x) => `<span class="chip sev${x.sev}">${sevs[x.sev]}</span>` },
     { key: 'model', label: 'Model', get: (x) => x.model.name, fmt: (x) => modelLink(x.model) },
     { key: 'label', label: 'Flag', get: (x) => x.key, fmt: (x) => esc(label[x.key]) },
     { key: 'detail', label: 'Detail', get: (x) => x.detail, fmt: (x) => esc(x.detail) },
@@ -275,15 +293,20 @@ function risk() {
 
 function render() {
   resetCharts();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.tab === S.tab));
-  $('#drawer').classList.remove('open');
+  document.querySelectorAll('#nav [role=tab]').forEach((a) => { const on = a.dataset.tab === S.tab; a.setAttribute('aria-selected', on); a.tabIndex = on ? 0 : -1; });
+  $('#view').setAttribute('aria-labelledby', 'tab-' + S.tab);
+  const cur = document.getElementById('tab-' + S.tab); if (cur && cur.scrollIntoView && !matchMedia('(min-width: 960px)').matches) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  closeDrawer(false);
+  const label = (TABS.find((t) => t[0] === S.tab) || TABS[0])[1];
+  document.title = label + ' | Provider Acceleration dashboard';
   ({ overview, growth: () => growthView(S), scorecard, gaps, launches, tiers, risk }[S.tab] || overview)();
+  const lead = document.querySelector('#view .lead'); if (lead && !lead.querySelector('.eyebrow')) lead.insertAdjacentHTML('afterbegin', `<p class="eyebrow">${S.mode === 'live' ? 'Live' : 'Sample'} · ${esc(label)}</p>`);
   window.__rendered = S.tab + ':' + S.mode;
 }
 
 document.addEventListener('click', (e) => {
   const t = e.target;
-  const tab = t.closest('[data-tab]'); if (tab) { e.preventDefault(); S.tab = tab.dataset.tab; history.replaceState(null, '', '#' + S.tab); chrome(); render(); return; }
+  const tab = t.closest('[data-tab]'); if (tab) { e.preventDefault(); selectTab(tab.dataset.tab, false); return; }
   const m = t.closest('.seg button'); if (m) {
     const mode = m.dataset.mode;
     if (mode === 'sample') { S.wantLive = false; setDataset(S.sample); chrome(); render(); }
@@ -292,8 +315,36 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.id === 'refresh' || t.id === 'retry') { S.live = null; S.wantLive = true; startLive(); return; }
-  if (t.id === 'dclose') { $('#drawer').classList.remove('open'); return; }
+  if (t.id === 'dclose' || t.id === 'scrim') { closeDrawer(true); return; }
   const pc = t.closest('.pchip'); if (pc) openProvider(S.a.providers.find((p) => p.name === pc.dataset.p));
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#drawer').classList.remove('open'); });
+function selectTab(k, focusTab) {
+  S.tab = k; history.replaceState(null, '', '#' + k); render();
+  const el = document.getElementById('tab-' + k); if (focusTab && el) el.focus();
+}
+document.getElementById('nav').addEventListener('keydown', (e) => {
+  const tabs = [...document.querySelectorAll('#nav [role=tab]')]; const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+  let j = null;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = tabs.length - 1;
+  if (j != null) { e.preventDefault(); selectTab(tabs[j].dataset.tab, true); }
+});
+matchMedia('(min-width: 960px)').addEventListener('change', (m) => $('#nav').setAttribute('aria-orientation', m.matches ? 'vertical' : 'horizontal'));
+document.addEventListener('keydown', (e) => {
+  const d = $('#drawer'); if (d.hidden) return;
+  if (e.key === 'Escape') { closeDrawer(true); return; }
+  if (e.key === 'Tab') { // keep focus inside the open dialog
+    const f = [...d.querySelectorAll('button, a[href], input, select, [tabindex="0"]')].filter((x) => x.offsetParent);
+    if (!f.length) return; const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
+document.getElementById('theme').addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t; try { localStorage.setItem('orpa-theme', t); } catch (e) { /* private mode */ }
+  syncTheme(); render();
+});
+function syncTheme() { const dark = document.documentElement.dataset.theme === 'dark'; const b = $('#theme'); b.setAttribute('aria-pressed', dark); b.querySelector('span').textContent = dark ? 'Dark theme on' : 'Dark theme off'; }
+syncTheme();
 boot();

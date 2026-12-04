@@ -3,7 +3,7 @@ import { esc, GAP, EX, fmtInt, fmtPct, fmtTok, fmtChg, fmtDate, fmtTime, mountTa
 import { median } from './analytics.js';
 
 const OR = 'https://openrouter.ai/';
-const kpi = (label, val, sub, tone = '') => `<div class="kpi ${tone}"><div class="kv">${val}</div><div class="kl">${label}</div>${sub ? `<div class="ks">${sub}</div>` : ''}</div>`;
+const kpi = (label, val, sub, tone = '') => `<div class="kpi ${tone}"><div class="kl">${label}</div><div class="kv">${val}</div>${sub ? `<div class="ks">${sub}</div>` : ''}</div>`;
 const mlink = (id, name) => (id ? `<a href="${OR}${esc(id)}" target="_blank" rel="noopener">${esc(name)}</a><span class="sub">${esc(id)}</span>` : `${esc(name)}<span class="sub">not in the models API</span>`);
 const nameOf = (slug) => slug.split('/').slice(1).join('/').replace(/-\d{8}$/, '');
 const modOut = (mod) => ((mod || '').split('->')[1] || 'unknown').trim();

@@ -1,27 +1,42 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Provider Acceleration dashboard (prototype) | David T Phung</title>
-<meta name="description" content="Prototype provider scorecard, supply gaps, launch tracker, tier assignment and risk flags built on OpenRouter's public API.">
-<meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23f5b942%27/%3E%3C/svg%3E">
+<title>Provider Acceleration dashboard | David T Phung</title>
+<meta name="description" content="Prototype provider scorecard, growth, supply gaps, launch tracker, tiers and risk flags built on OpenRouter's public API.">
+<meta name="author" content="David T Phung">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script>(function(){try{var t=localStorage.getItem('orpa-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%231a5f3a%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <h1>Provider Acceleration dashboard <span class="proto">prototype</span></h1>
-    <p>Built by David T Phung for the OpenRouter Scaled Partner Development Manager role. Public data only. Not affiliated with or endorsed by OpenRouter.</p>
-  </div>
-  <div id="modebar" class="modebar"></div>
-</header>
-<div id="banner"></div>
-<nav id="nav" class="nav" aria-label="Dashboard sections"></nav>
-<main id="view" aria-live="polite"><p class="muted pad">Loading the sample set...</p></main>
-<aside id="drawer" class="drawer" aria-label="Provider detail"></aside>
-<footer class="foot">
+<a class="skip" href="#view">Skip to dashboard content</a>
+<div class="shell">
+  <header class="side">
+    <div class="brand"><a href="#overview" data-tab="overview"><b>ORPA</b><span>OpenRouter Provider Acceleration</span></a></div>
+    <nav aria-label="Dashboard sections"><div id="nav" role="tablist" aria-label="Dashboard sections"></div></nav>
+    <div class="side-foot">
+      <button type="button" class="btn icon" id="theme" aria-pressed="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark theme off</span></button>
+      <p class="mono" id="side-time"></p>
+      <p class="muted small">Built by <b>David T Phung</b>. Prototype, public data only. Not affiliated with or endorsed by OpenRouter.</p>
+    </div>
+  </header>
+  <div class="content">
+    <div class="top">
+      <div class="title">
+        <p class="eyebrow">Prototype · Scaled Partner Development, Provider Acceleration</p>
+        <h1>Provider Acceleration dashboard</h1>
+        <p class="lede">Live OpenRouter supply first: who serves what, where demand is growing, where it is thin, and which providers need help. Every number is sourced. <span class="tag ex">EXAMPLE</span> marks my logic, <span class="gap">GAP</span> marks data that is not public.</p>
+      </div>
+      <div id="modebar" class="modebar" aria-label="Data status"></div>
+    </div>
+    <div id="banner" role="status" aria-live="polite"></div>
+    <main id="view" role="tabpanel" tabindex="-1" aria-labelledby="tab-overview"><p class="muted">Loading the sample set.</p></main>
+    <footer class="foot" aria-label="Sources, Plain English and Action steps">
   <section><h2>Sources and timestamp</h2><p id="foot-meta"></p><ul id="sources"></ul>
     <p class="legend2"><span class="tag ex">EXAMPLE</span> logic or score defined in the playbook, not published by OpenRouter. <span class="gap">GAP</span> not public or null in the API, left empty. Price index and blended price use my 3:1 input to output blend of list price, not OpenRouter's Routing Cost.</p></section>
   <section><h2>Plain English</h2>
@@ -37,6 +52,10 @@
       <li>Rerun with Refresh live the day you send anything, because provider counts change daily.</li>
     </ol></section>
 </footer>
+  </div>
+</div>
+<div id="scrim" class="scrim" hidden></div>
+<div id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
