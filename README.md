@@ -1,5 +1,12 @@
 # Provider Acceleration dashboard (prototype)
 
+By David T Phung for the OpenRouter Scaled Partner Development Manager role. Not affiliated with or endorsed by OpenRouter.
+
+Pages:
+- `index.html` live provider dashboard
+- `agent.html` Provider Scout: a browser agent that pulls live OpenRouter data, runs the playbook's plays (Model Gap, Early Warning, Quality Clearance, Cache Uplift), weights them by weekly requests from the crawler, and writes this week's call list. Optional Q&A through OpenRouter with the visitor's own key, held in memory only
+- `playbook.html` the Provider Acceleration Playbook
+
 Static site, no build step. Plain HTML and ES modules.
 
 - `index.html`, `styles.css`, `js/` the app

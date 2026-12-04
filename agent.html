@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provider Scout agent | David T Phung</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="sitenav" aria-label="Site"><a href="index.html">Dashboard</a><a href="agent.html" class="on">Agent</a><a href="playbook.html">Playbook</a><a href="https://claude.ai/artifact/AX8xUjf5r8dzLQyyaZRH1R">Deck</a><a href="https://github.com/davidtphung/openrouter-provider-dashboard">GitHub</a></nav>
+<header class="top">
+  <div class="brand">
+    <h1>Provider Scout <span class="proto">live agent</span></h1>
+    <p>Pulls OpenRouter's public provider data in your browser, runs the playbook's plays, and writes this week's call list. Weighted by real request counts from OpenRouter's public rankings, crawled every 6 hours. Not affiliated with or endorsed by OpenRouter.</p>
+  </div>
+  <div class="modebar">
+    <div class="seg" role="radiogroup" aria-label="Data mode">
+      <label class="segl"><input type="radio" name="mode" value="live" checked> Live</label>
+      <label class="segl"><input type="radio" name="mode" value="sample"> Sample</label>
+    </div>
+    <button class="btn" id="go" disabled>Run agent</button>
+  </div>
+</header>
+<main>
+  <div class="grid2">
+    <section class="card"><h3>Agent trace</h3><p class="cap">Each tool call and decision, in order. <span id="progl" class="muted"></span></p>
+      <div class="progress"><div id="prog"></div></div>
+      <ol id="trace" class="trace"></ol></section>
+    <section class="card"><h3>Ask the agent</h3>
+      <p class="cap">Optional. Uses your own OpenRouter API key, held in this tab's memory only, never stored or sent anywhere but openrouter.ai. The model only sees the agent's top 40 flags.</p>
+      <label class="fl">OpenRouter API key<input type="password" id="key" autocomplete="off" placeholder="sk-or-..."></label>
+      <label class="fl">Model<input type="text" id="model" value="openai/gpt-oss-120b"></label>
+      <label class="fl">Question<textarea id="q" rows="3">Which three providers should I call first this week, and what exactly should I send each one?</textarea></label>
+      <button class="btn" id="ask" disabled>Ask</button>
+      <pre id="answer" class="answer"></pre></section>
+  </div>
+  <div id="out"></div>
+</main>
+<footer class="foot"><section><p class="muted">Sources: openrouter.ai/api/v1/models, /providers, /models/{id}/endpoints (live, in your browser) and data/latest-usage.json from the GitHub Actions crawler. Plays, priorities and weights are EXAMPLE logic from the playbook. Built by David T Phung.</p></section></footer>
+<script type="module" src="js/agent.js"></script>
+</body>
+</html>

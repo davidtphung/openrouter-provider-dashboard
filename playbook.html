@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provider Acceleration Playbook | David T Phung</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="sitenav" aria-label="Site"><a href="index.html">Dashboard</a><a href="agent.html">Agent</a><a href="playbook.html" class="on">Playbook</a><a href="https://claude.ai/artifact/AX8xUjf5r8dzLQyyaZRH1R">Deck</a><a href="https://github.com/davidtphung/openrouter-provider-dashboard">GitHub</a></nav>
+<article class="doc">
+<h1>Provider Acceleration Playbook</h1>
+<p class="muted">A sample program by David T Phung for the Scaled Partner Development Manager, Provider Acceleration role. December 2026. Not affiliated with or endorsed by OpenRouter.</p>
+
+<h2>Why this playbook</h2>
+<p>OpenRouter's new router turned provider growth from a pricing game into a quality game, so the scaled partnerships job is now to help providers get better, not cheaper. The router scores each endpoint on Routing Cost: the expected cost of one usable answer, combining effective price (cache hits and output tokens included), time to first token, throughput, 429 rate limits, provider errors and tool-call quality (<a href="https://openrouter.ai/blog/announcements/how-we-rebuilt-provider-routing/">OpenRouter blog</a>).</p>
+<div class="formula">Routing Cost = (effective price + cost of waiting) / success rate</div>
+<ul>
+<li><b>Every provider now has a diagnosable gap.</b> Traffic share is an output of six measurable inputs, so each conversation starts from data, not a discount request.</li>
+<li><b>Price cuts lose leverage.</b> A failed try still costs its price and its wait, so a provider at 80% success pays a 25% penalty on everything else.</li>
+<li><b>Degradation is punished fast.</b> Providers inside the competitive edge share most traffic; outside it, share falls off quickly. Early warning and recovery are the highest-leverage work.</li>
+</ul>
+<p>In OpenRouter's switchback test across 24M+ requests, the new router cut median TTFT 16.9%, retries 34% and requests hitting a 429 by 46%, before providers had optimized for it.</p>
+
+<h2>The system</h2>
+<p>The program's job is to keep the quality flywheel spinning and never fund the old price-war spiral.</p>
+<p><b>Flywheel:</b> providers invest in speed and capacity → lower Routing Cost, more routed traffic → better answers, more demand on OpenRouter → more provider revenue to reinvest.<br><b>Old spiral:</b> cut list price → thinner margins → less infra spend → more errors and slower answers → cut price again.</p>
+
+<h2>Supply chain economics of inference</h2>
+<table><thead><tr><th>Logistics concept</th><th>Inference equivalent</th><th>Program lever</th></tr></thead><tbody>
+<tr><td>Landed cost</td><td>Effective price at real cache hit rate and token mix</td><td>Cache Uplift, blended-cost pricing reviews</td></tr>
+<tr><td>Fill rate</td><td>Requests served without a 429 or provider error</td><td>Capacity Unlock, Reliability Recovery</td></tr>
+<tr><td>Lead time</td><td>Time to first token</td><td>Latency Sprint</td></tr>
+<tr><td>Peak-season staffing</td><td>Headroom at peak hours</td><td>Hourly demand forecasts</td></tr>
+<tr><td>Quality inspection</td><td>Tool-call checks, benchmark accuracy</td><td>Quality Clearance</td></tr>
+<tr><td>SKU coverage</td><td>Models served</td><td>Model Gap, Launch Day</td></tr>
+</tbody></table>
+<p><b>The utilization trap.</b> Cost per token falls as GPU utilization rises, but queueing delay rises nonlinearly: in a simple queueing model, wait relative to service time is utilization / (1 − utilization), so 1x at 50%, 2.3x at 70%, 4x at 80% and 9x at 90%. OpenRouter sees aggregate demand by model and hour, so its demand data is the provider's capacity plan.</p>
+
+<h2>The game</h2>
+<p>The old router made price cutting the dominant strategy (a prisoner's dilemma). The new one makes investing in quality dominant. The catch: rank within a model is zero-sum, so the program steers providers toward positive-sum moves: models with demand and few hosts, day-0 launches, and total demand growth.</p>
+<table><thead><tr><th>Gaming move</th><th>Counter</th></tr></thead><tbody>
+<tr><td>Low input price, high output or cached price</td><td>Router already scores effective price</td></tr>
+<tr><td>Quiet quantization downgrade</td><td>Benchmark checks plus accurate quantization metadata</td></tr>
+<tr><td>Throttle with 429s when unprofitable</td><td>Router penalizes it; program opens a pricing review</td></tr>
+<tr><td>Sandbag before an improvement award</td><td>Reward absolute standards, never deltas</td></tr>
+<tr><td>Over-promise launch capacity</td><td>Launch slots go to providers whose capacity matched promise last time</td></tr>
+</tbody></table>
+
+<h2>Tiers and graduation</h2>
+<p><b>1 Launch</b> (checklist, quality tests) → gate: 30 days live, quality flags clear → <b>2 Grow</b> (scorecard, data plays) → gate: inside the competitive edge, usage over tier floor → <b>3 Scale</b> (pooled programs, incentives) → gate: revenue over threshold two quarters running → <b>4 Graduate</b> (dedicated PDM). Thresholds get set with Finance from the real distribution of the book.</p>
+
+<h2>Beachheads</h2>
+<ol>
+<li><b>Providers just outside the competitive edge on high-volume models.</b> A small fix recovers most of the share.</li>
+<li><b>Day-0 partners for new open-weight model families.</b> Demand spikes and few providers are ready.</li>
+<li><b>Specialty-hardware speed providers.</b> TTFT and throughput are now priced.</li>
+<li><b>Emerging model developers launching a first API.</b> The graduation pipeline.</li>
+<li><b>Regional and data-residency clouds.</b> Map enterprise demand before recruiting.</li>
+</ol>
+
+<h2>Play library</h2>
+<table><thead><tr><th>Play</th><th>Trigger</th><th>Exit test</th></tr></thead><tbody>
+<tr><td>Early Warning</td><td>Rank drops 2+ places or share falls 20%+ week over week</td><td>Rank restored within 14 days</td></tr>
+<tr><td>Reliability Recovery</td><td>Provider error rate above model median</td><td>At or below median for 7 days</td></tr>
+<tr><td>Capacity Unlock</td><td>429 share above threshold at peak</td><td>Under threshold at peak</td></tr>
+<tr><td>Latency Sprint</td><td>p95 TTFT or throughput in bottom quartile</td><td>Back inside the competitive edge</td></tr>
+<tr><td>Cache Uplift</td><td>Effective price well above list input price</td><td>Within peer band</td></tr>
+<tr><td>Quality Clearance</td><td>Tool-call or benchmark flag</td><td>Flag cleared</td></tr>
+<tr><td>Model Gap</td><td>Demand for a model a provider could serve but does not</td><td>Model live and taking traffic</td></tr>
+<tr><td>Launch Day</td><td>New model family drop</td><td>Live on day 0, checks passing</td></tr>
+</tbody></table>
+<p>The <a href="agent.html">Provider Scout agent</a> runs four of these plays against live data today.</p>
+
+<h2>Scenario: the cheapest provider losing traffic</h2>
+<p>Fictional "Provider North", OpenRouter's own normalized units. Lower Routing Cost wins.</p>
+<table><thead><tr><th>Option</th><th class="num">Price</th><th class="num">Wait</th><th class="num">Success</th><th class="num">Routing Cost</th></tr></thead><tbody>
+<tr><td>North today</td><td class="num">0.40</td><td class="num">0.60</td><td class="num">80%</td><td class="num">1.25</td></tr>
+<tr><td>Leading peer</td><td class="num">0.50</td><td class="num">0.40</td><td class="num">98%</td><td class="num">0.92</td></tr>
+<tr><td>North cuts price 20%</td><td class="num">0.32</td><td class="num">0.60</td><td class="num">80%</td><td class="num">1.15</td></tr>
+<tr><td>North fixes peak 429s</td><td class="num">0.40</td><td class="num">0.60</td><td class="num">96%</td><td class="num">1.04</td></tr>
+<tr><td>North fixes 429s and queueing</td><td class="num">0.40</td><td class="num">0.45</td><td class="num">96%</td><td class="num">0.89</td></tr>
+</tbody></table>
+<p>The play goes ahead only when recovered revenue beats added capacity cost; burst capacity at peak hours is the default fix.</p>
+
+<h2>Incentives and guardrails</h2>
+<ul>
+<li>Reward day-0 launches that pass quality checks, sustained quality (inside the edge for 30 straight days), and coverage of thin models.</li>
+<li>No incentive tied to a lower list price alone. Providers under an active quality flag pause incentives.</li>
+<li>Every incentive has a budget, a target metric and a review date agreed with Finance; ROI measured against a matched cohort.</li>
+</ul>
+
+<h2>Red team</h2>
+<table><thead><tr><th>Question</th><th>Fix</th></tr></thead><tbody>
+<tr><td>Isn't this Provider Ops' job?</td><td>One shared scorecard; Ops owns standards, Partnerships owns growth motions</td></tr>
+<tr><td>Users paid 6% more per 1K requests in the router test</td><td>Track cost per good answer; cache and capacity plays push effective price back down</td></tr>
+<tr><td>Doesn't sharing demand curves leak competitors' data?</td><td>Aggregates by model and hour only, with minimum volume thresholds</td></tr>
+<tr><td>If everyone improves, nobody gains rank</td><td>Judge the program on provider revenue, grown through coverage and day-0 launches</td></tr>
+<tr><td>Can one person run 100+ providers?</td><td>Automate the data plays; human time goes to Model Gap, Launch Day and near-graduates</td></tr>
+</tbody></table>
+
+<h2>First 90 days</h2>
+<ol>
+<li><b>Days 1–30, learn the book.</b> Segment providers by usage, coverage and Routing Cost rank. Interview 15 providers. Set tier thresholds with Finance and Provider Ops.</li>
+<li><b>Days 31–60, ship the loop.</b> Launch the weekly scorecard and Early Warning alerts. Run the first plays by hand with 10 to 15 providers.</li>
+<li><b>Days 61–90, scale it.</b> Publish the provider growth guide, turn data plays into self-serve reports, run the first incentive pilot.</li>
+</ol>
+<p class="muted">Model labs push the ceiling. This program helps OpenRouter raise the floor. David T Phung · davidtphung@nlt143.energy</p>
+</article>
+</body>
+</html>
